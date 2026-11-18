@@ -1,8 +1,53 @@
+from django import forms
 from django.contrib import admin
+from django.db import transaction
+
 from .models import (
     Estudiante, FactorRiesgo, Alerta, Caso,
-    Accion, Compromiso, Seguimiento,
+    Accion, Compromiso, Seguimiento, CambioEstadoCaso,
 )
+
+class CasoAdminForm(forms.ModelForm):
+    motivo_cambio = forms.CharField(
+        label="Motivo del cambio de estado",
+        required=False,
+        strip=True,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Obligatorio cuando cambies el estado del caso.",
+    )
+
+    class Meta:
+        model = Caso
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.estado_original = None
+
+        if self.instance.pk:
+            self.estado_original = (
+                Caso.objects
+                .values_list("estado", flat=True)
+                .get(pk=self.instance.pk)
+            )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        estado_nuevo = cleaned_data.get("estado")
+        motivo = cleaned_data.get("motivo_cambio")
+
+        if (
+            self.instance.pk
+            and estado_nuevo
+            and estado_nuevo != self.estado_original
+            and not motivo
+        ):
+            self.add_error(
+                "motivo_cambio",
+                "Escribe el motivo para cambiar el estado del caso.",
+            )
+
+        return cleaned_data
 
 @admin.register(Estudiante)
 class EstudianteAdmin(admin.ModelAdmin):
@@ -88,12 +133,36 @@ class SeguimientoInline(admin.StackedInline):
     def has_add_permission(self, request, obj=None):
         return False
         
+class CambioEstadoCasoInline(admin.StackedInline):
+    model = CambioEstadoCaso
+    extra = 0
+    fields = (
+        "estado_anterior",
+        "estado_nuevo",
+        "motivo",
+        "registrado_por",
+        "fecha_registro",
+    )
+    readonly_fields = fields
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Caso)
 class CasoAdmin(admin.ModelAdmin):
+    form = CasoAdminForm
 
-
-
-    inlines = (AccionInline, CompromisoInline, SeguimientoInline)
+    inlines = (
+        AccionInline,
+        CompromisoInline,
+        SeguimientoInline,
+        CambioEstadoCasoInline,
+    )
     list_display = (
         "id", "alerta", "responsable",
         "estado", "fecha_apertura",
@@ -105,7 +174,33 @@ class CasoAdmin(admin.ModelAdmin):
     )
     list_filter = ("estado", "responsable")
     readonly_fields = ("fecha_apertura",)
-    list_select_related = ("alerta__estudiante", "responsable")
+    list_select_related = (
+        "alerta__estudiante",
+        "responsable",
+    )
+
+    @transaction.atomic
+    def save_model(self, request, obj, form, change):
+        estado_anterior = None
+
+        if change:
+            caso_anterior = (
+                Caso.objects
+                .select_for_update()
+                .get(pk=obj.pk)
+            )
+            estado_anterior = caso_anterior.estado
+
+        super().save_model(request, obj, form, change)
+
+        if change and estado_anterior != obj.estado:
+            CambioEstadoCaso.objects.create(
+                caso=obj,
+                estado_anterior=estado_anterior,
+                estado_nuevo=obj.estado,
+                motivo=form.cleaned_data["motivo_cambio"],
+                registrado_por=request.user,
+            )
 
 @admin.register(Accion)
 class AccionAdmin(admin.ModelAdmin):

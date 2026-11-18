@@ -236,3 +236,45 @@ class Seguimiento(models.Model):
 
     def __str__(self):
         return f"Seguimiento {self.pk} - Caso {self.caso_id}"
+    
+class CambioEstadoCaso(models.Model):
+    caso = models.ForeignKey(
+        Caso,
+        on_delete=models.PROTECT,
+        related_name="cambios_estado",
+        verbose_name="Caso",
+    )
+    estado_anterior = models.CharField(
+        "Estado anterior",
+        max_length=20,
+        choices=Caso.Estado.choices,
+    )
+    estado_nuevo = models.CharField(
+        "Estado nuevo",
+        max_length=20,
+        choices=Caso.Estado.choices,
+    )
+    motivo = models.TextField("Motivo del cambio")
+    registrado_por = models.ForeignKey(
+        "auth.User",
+        on_delete=models.PROTECT,
+        related_name="cambios_estado_registrados",
+        verbose_name="Registrado por",
+        editable=False,
+    )
+    fecha_registro = models.DateTimeField(
+        "Fecha del cambio",
+        auto_now_add=True,
+    )
+
+    class Meta:
+        verbose_name = "Cambio de estado del caso"
+        verbose_name_plural = "Cambios de estado del caso"
+        ordering = ["-fecha_registro", "-pk"]
+
+    def __str__(self):
+        return (
+            f"Caso {self.caso_id}: "
+            f"{self.get_estado_anterior_display()} → "
+            f"{self.get_estado_nuevo_display()}"
+        )
