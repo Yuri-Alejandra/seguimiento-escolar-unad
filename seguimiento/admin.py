@@ -244,25 +244,62 @@ class CompromisoAdmin(admin.ModelAdmin):
             obj.registrado_por = request.user
         super().save_model(request, obj, form, change)
 
+class SeguimientoAdminForm(forms.ModelForm):
+    class Meta:
+        model = Seguimiento
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if not self.instance.pk:
+            self.fields["estado"].initial = Seguimiento.Estado.PENDIENTE
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        if cleaned_data.get("estado") == Seguimiento.Estado.REALIZADO:
+            for campo in ("avances", "resultados"):
+                if not (cleaned_data.get(campo) or "").strip():
+                    self.add_error(
+                        campo,
+                        "Completa este campo para marcar el seguimiento "
+                        "como realizado.",
+                    )
+
+        return cleaned_data        
+
 @admin.register(Seguimiento)
 class SeguimientoAdmin(admin.ModelAdmin):
+    form = SeguimientoAdminForm
+
     list_display = (
-        "id", "caso", "fecha_seguimiento",
-        "registrado_por", "fecha_registro",
+        "id",
+        "caso",
+        "fecha_seguimiento",
+        "responsable",
+        "estado",
+    )
+    list_filter = (
+        "estado",
+        "responsable",
+        "fecha_seguimiento",
     )
     search_fields = (
         "avances",
         "resultados",
         "caso__alerta__estudiante__identificador",
+        "responsable__username",
     )
-    list_filter = ("fecha_seguimiento",)
     readonly_fields = ("registrado_por", "fecha_registro")
     list_select_related = (
         "caso__alerta__estudiante",
+        "responsable",
         "registrado_por",
     )
 
     def save_model(self, request, obj, form, change):
         if not change:
             obj.registrado_por = request.user
-        super().save_model(request, obj, form, change)        
+
+        super().save_model(request, obj, form, change)  

@@ -202,6 +202,11 @@ class Compromiso(models.Model):
         return f"Compromiso {self.pk} - Caso {self.caso_id}"
     
 class Seguimiento(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente"
+        REALIZADO = "REALIZADO", "Realizado"
+        CANCELADO = "CANCELADO", "Cancelado"
+
     caso = models.ForeignKey(
         Caso,
         on_delete=models.PROTECT,
@@ -211,11 +216,26 @@ class Seguimiento(models.Model):
     fecha_seguimiento = models.DateField(
         "Fecha del seguimiento",
     )
+    responsable = models.ForeignKey(
+        "auth.User",
+        on_delete=models.PROTECT,
+        related_name="seguimientos_asignados",
+        verbose_name="Responsable del seguimiento",
+        null=True,
+    )
+    estado = models.CharField(
+        "Estado",
+        max_length=15,
+        choices=Estado.choices,
+        default=Estado.REALIZADO,
+    )
     avances = models.TextField(
         "Avances del caso",
+        blank=True,
     )
     resultados = models.TextField(
         "Resultados y observaciones",
+        blank=True,
     )
     registrado_por = models.ForeignKey(
         "auth.User",
@@ -237,6 +257,7 @@ class Seguimiento(models.Model):
     def __str__(self):
         return f"Seguimiento {self.pk} - Caso {self.caso_id}"
     
+        
 class CambioEstadoCaso(models.Model):
     caso = models.ForeignKey(
         Caso,
