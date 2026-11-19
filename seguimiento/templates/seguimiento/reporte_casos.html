@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reporte de casos | Seguimiento escolar</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            color: #243746;
+            background: #f3f6f9;
+        }
+        header {
+            padding: 22px;
+            color: white;
+            background: #24546a;
+        }
+        main {
+            max-width: 1200px;
+            margin: auto;
+            padding: 24px;
+        }
+        .panel {
+            background: white;
+            padding: 24px;
+            margin-bottom: 24px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000012;
+        }
+        .filtros {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 18px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid #aebbc5;
+            border-radius: 5px;
+        }
+        .acciones {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            margin-top: 22px;
+        }
+        button, .boton {
+            padding: 11px 16px;
+            border: 0;
+            border-radius: 5px;
+            background: #24546a;
+            color: white;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .secundario { background: #526575; }
+        .tabla { overflow-x: auto; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #dde4ea;
+        }
+        th { background: #edf3f6; }
+        .errorlist { color: #b42318; }
+        a { color: #24546a; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Reporte de casos</h1>
+    <p>Sistema de seguimiento escolar</p>
+</header>
+
+<main>
+    <p><a href="{% url 'admin:index' %}">Volver al administrador</a></p>
+
+    <section class="panel">
+        <h2>Filtros de consulta</h2>
+
+        <form method="get" action="{% url 'reporte_casos' %}">
+            {{ formulario.non_field_errors }}
+
+            <div class="filtros">
+                {% for campo in formulario %}
+                    <div>
+                        <label for="{{ campo.id_for_label }}">
+                            {{ campo.label }}
+                        </label>
+                        {{ campo }}
+                        {{ campo.errors }}
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="acciones">
+                <button type="submit">Consultar</button>
+                <button type="submit" name="exportar" value="csv">
+                    Descargar CSV
+                </button>
+                <a class="boton secundario"
+                   href="{% url 'reporte_casos' %}">
+                    Limpiar filtros
+                </a>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Resultados: {{ total }} caso{{ total|pluralize:"s" }}</h2>
+
+        <div class="tabla">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Caso</th>
+                        <th scope="col">Identificador</th>
+                        <th scope="col">Estudiante</th>
+                        <th scope="col">Sede</th>
+                        <th scope="col">Grado</th>
+                        <th scope="col">Responsable</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Fecha de apertura</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for caso in casos %}
+                        <tr>
+                            <td>{{ caso.pk }}</td>
+                            <td>{{ caso.alerta.estudiante.identificador }}</td>
+                            <td>
+                                {{ caso.alerta.estudiante.nombres }}
+                                {{ caso.alerta.estudiante.apellidos }}
+                            </td>
+                            <td>{{ caso.alerta.estudiante.sede }}</td>
+                            <td>{{ caso.alerta.estudiante.grado }}</td>
+                            <td>{{ caso.responsable.get_username }}</td>
+                            <td>{{ caso.get_estado_display }}</td>
+                            <td>{{ caso.fecha_apertura|date:"d/m/Y H:i" }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="8">
+                                No hay casos para los filtros indicados.
+                                Si aparece un error, corrige los filtros
+                                y vuelve a consultar.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

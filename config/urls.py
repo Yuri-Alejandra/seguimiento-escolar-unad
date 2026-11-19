@@ -16,7 +16,9 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from seguimiento.views import reporte_casos
 
-urlpatterns = [
+urlpatterns = [    
     path('admin/', admin.site.urls),
+    path("reportes/casos/", reporte_casos, name="reporte_casos"),
 ]
