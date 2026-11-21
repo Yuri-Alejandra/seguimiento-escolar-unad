@@ -199,4 +199,4 @@ Solo se consideran aprobadas las pruebas ejecutadas que cumplen su resultado esp
 
 ## Configuración de ejecución
 
-La configuración actual utiliza DEBUG=True y el servidor de desarrollo de Django. Para publicar el sistema se requiere preparar una configuración de producción y revisar sus condiciones de seguridad.
+El prototipo utiliza el servidor de desarrollo de Django. DEBUG y ALLOWED_HOSTS se configuran mediante variables de entorno en el archivo .env. Para la demostración local se utiliza DEBUG=True y ALLOWED_HOSTS=127.0.0.1,localhost. El idioma predeterminado es español de Colombia. La configuración de producción requiere una revisión adicional antes de publicar el sistema.
