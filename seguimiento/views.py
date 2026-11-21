@@ -7,6 +7,7 @@ from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.core.paginator import Paginator
+from .acceso import casos_visibles
 
 from .models import Caso
 
@@ -62,7 +63,7 @@ def reporte_casos(request):
         raise PermissionDenied
 
     formulario = FiltroCasosForm(request.GET)
-    casos = Caso.objects.select_related(
+    casos = casos_visibles(request.user).select_related(
         "alerta__estudiante", "responsable"
     ).order_by("-fecha_apertura", "-pk")
 

@@ -1,12 +1,43 @@
 from django import forms
 from django.contrib import admin
 from django.db import transaction
+from .acceso import casos_visibles, alertas_visibles
 
 from .models import (
     Estudiante, FactorRiesgo, Alerta, Caso,
     Accion, Compromiso, Seguimiento, CambioEstadoCaso,
 )
+class AccesoRestringidoAdminMixin:
+    def get_queryset(self, request):
+        consulta = super().get_queryset(request)
 
+        if self.model is Alerta:
+            return consulta.filter(
+                pk__in=alertas_visibles(request.user)
+            )
+
+        if self.model is Caso:
+            return consulta.filter(
+                pk__in=casos_visibles(request.user)
+            )
+
+        if self.model in (Accion, Compromiso, Seguimiento, CambioEstadoCaso):
+            return consulta.filter(
+                caso__in=casos_visibles(request.user)
+            )
+
+        return consulta.none()
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "caso":
+            kwargs["queryset"] = casos_visibles(request.user)
+
+        elif db_field.name == "alerta":
+            kwargs["queryset"] = alertas_visibles(request.user)
+
+        return super().formfield_for_foreignkey(
+            db_field, request, **kwargs
+        )
 class CasoAdminForm(forms.ModelForm):
     motivo_cambio = forms.CharField(
         label="Motivo del cambio de estado",
@@ -68,7 +99,7 @@ class FactorRiesgoAdmin(admin.ModelAdmin):
 
 
 @admin.register(Alerta)
-class AlertaAdmin(admin.ModelAdmin):
+class AlertaAdmin(AccesoRestringidoAdminMixin, admin.ModelAdmin):
     list_display = (
         "id", "estudiante", "prioridad",
         "registrada_por", "fecha_registro",
@@ -154,7 +185,7 @@ class CambioEstadoCasoInline(admin.StackedInline):
 
 
 @admin.register(Caso)
-class CasoAdmin(admin.ModelAdmin):
+class CasoAdmin(AccesoRestringidoAdminMixin, admin.ModelAdmin):
     form = CasoAdminForm
 
     inlines = (
@@ -305,7 +336,7 @@ class CasoAdmin(admin.ModelAdmin):
             )
 
 @admin.register(Accion)
-class AccionAdmin(admin.ModelAdmin):
+class AccionAdmin(AccesoRestringidoAdminMixin, admin.ModelAdmin):
     list_display = (
         "id", "caso", "fecha_accion",
         "registrada_por", "fecha_registro",
@@ -327,7 +358,7 @@ class AccionAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 @admin.register(Compromiso)
-class CompromisoAdmin(admin.ModelAdmin):
+class CompromisoAdmin(AccesoRestringidoAdminMixin, admin.ModelAdmin):
     list_display = (
         "id", "caso", "responsable",
         "fecha_limite", "estado",
@@ -372,7 +403,7 @@ class SeguimientoAdminForm(forms.ModelForm):
         return cleaned_data        
 
 @admin.register(Seguimiento)
-class SeguimientoAdmin(admin.ModelAdmin):
+class SeguimientoAdmin(AccesoRestringidoAdminMixin, admin.ModelAdmin):
     form = SeguimientoAdminForm
 
     list_display = (
