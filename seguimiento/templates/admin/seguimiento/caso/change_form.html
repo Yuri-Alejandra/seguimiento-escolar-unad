@@ -1,0 +1,36 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_related_objects %}
+    {{ block.super }}
+    {% if original and cronologia %}
+        <fieldset class="module">
+            <h2>Historial cronológico del caso</h2>
+            <p>
+                Ordenado por fecha de registro, del más antiguo al más reciente.
+                Se muestran los eventos que tienes permiso de consultar.
+            </p>
+            <div style="overflow-x: auto;">
+                <table style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>Fecha de registro</th>
+                            <th>Evento</th>
+                            <th>Detalle</th>
+                            <th>Registrado por</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for evento in cronologia %}
+                            <tr>
+                                <td>{{ evento.fecha|date:"d/m/Y H:i:s" }}</td>
+                                <td>{{ evento.tipo }}</td>
+                                <td>{{ evento.detalle|linebreaksbr }}</td>
+                                <td>{{ evento.autor }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </fieldset>
+    {% endif %}
+{% endblock %}

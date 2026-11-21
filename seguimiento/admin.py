@@ -178,6 +178,108 @@ class CasoAdmin(admin.ModelAdmin):
         "alerta__estudiante",
         "responsable",
     )
+    change_form_template = "admin/seguimiento/caso/change_form.html"
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        contexto = dict(extra_context or {})
+        eventos = []
+        caso = self.get_object(request, object_id)
+
+        if caso is not None and self.has_view_or_change_permission(request, caso):
+            eventos.append({
+                "fecha": caso.fecha_apertura,
+                "tipo": "Apertura del caso",
+                "detalle": (
+                    f"Responsable actual: {caso.responsable}. "
+                    "El modelo no conserva el responsable inicial."
+                ),
+                "autor": "No registrado en el modelo",
+            })
+
+            fuentes = (
+                (
+                    "seguimiento.view_accion",
+                    caso.acciones,
+                    "Acción",
+                    "registrada_por",
+                ),
+                (
+                    "seguimiento.view_compromiso",
+                    caso.compromisos,
+                    "Compromiso",
+                    "registrado_por",
+                ),
+                (
+                    "seguimiento.view_seguimiento",
+                    caso.seguimientos,
+                    "Seguimiento",
+                    "registrado_por",
+                ),
+                (
+                    "seguimiento.view_cambioestadocaso",
+                    caso.cambios_estado,
+                    "Cambio de estado",
+                    "registrado_por",
+                ),
+            )
+
+            for permiso, relacion, tipo, campo_autor in fuentes:
+                if not request.user.has_perm(permiso):
+                    continue
+
+                registros = relacion.select_related(campo_autor).all()
+
+                for registro in registros:
+                    if tipo == "Acción":
+                        detalle = (
+                            f"{registro.descripcion} "
+                            f"Fecha de acción: "
+                            f"{registro.fecha_accion:%d/%m/%Y}."
+                        )
+
+                    elif tipo == "Compromiso":
+                        detalle = (
+                            f"{registro.descripcion} "
+                            f"Responsable: {registro.responsable}. "
+                            f"Fecha límite: "
+                            f"{registro.fecha_limite:%d/%m/%Y}. "
+                            f"Estado: {registro.get_estado_display()}."
+                        )
+
+                    elif tipo == "Seguimiento":
+                        detalle = (
+                            f"Fecha del seguimiento: "
+                            f"{registro.fecha_seguimiento:%d/%m/%Y}. "
+                            f"Responsable: {registro.responsable or 'Sin asignar'}. "
+                            f"Estado: {registro.get_estado_display()}. "
+                            f"Avances: {registro.avances}. "
+                            f"Resultados: {registro.resultados}."
+                        )
+
+                    else:
+                        detalle = (
+                            f"{registro.get_estado_anterior_display()} → "
+                            f"{registro.get_estado_nuevo_display()}. "
+                            f"Motivo: {registro.motivo}"
+                        )
+
+                    eventos.append({
+                        "fecha": registro.fecha_registro,
+                        "tipo": tipo,
+                        "detalle": detalle,
+                        "autor": getattr(registro, campo_autor),
+                    })
+
+            eventos.sort(key=lambda evento: evento["fecha"])
+
+        contexto["cronologia"] = eventos
+
+        return super().change_view(
+            request,
+            object_id,
+            form_url,
+            extra_context=contexto,
+        )
 
     @transaction.atomic
     def save_model(self, request, obj, form, change):
