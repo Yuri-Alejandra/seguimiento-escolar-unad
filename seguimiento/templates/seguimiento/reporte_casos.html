@@ -162,6 +162,31 @@
                 </tbody>
             </table>
         </div>
+
+        {% if pagina.paginator.num_pages > 1 %}
+            <nav class="acciones" aria-label="Páginas del reporte">
+                {% if pagina.has_previous %}
+                    <a class="boton"
+                       href="?{% if filtros_url %}{{ filtros_url }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">
+                        Anterior
+                    </a>
+                {% endif %}
+
+                <span>
+                    Página {{ pagina.number }} de
+                    {{ pagina.paginator.num_pages }}.
+                    Mostrando {{ pagina.start_index }}–{{ pagina.end_index }}
+                    de {{ total }} casos.
+                </span>
+
+                {% if pagina.has_next %}
+                    <a class="boton"
+                       href="?{% if filtros_url %}{{ filtros_url }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">
+                        Siguiente
+                    </a>
+                {% endif %}
+            </nav>
+        {% endif %}
     </section>
 </main>
 </body>

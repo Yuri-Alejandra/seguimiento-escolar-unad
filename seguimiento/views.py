@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.core.paginator import Paginator
 
 from .models import Caso
 
@@ -128,8 +129,17 @@ def reporte_casos(request):
 
         return respuesta
 
+    paginador = Paginator(casos, 50)
+    pagina = paginador.get_page(request.GET.get("pagina"))
+
+    parametros = request.GET.copy()
+    parametros.pop("pagina", None)
+    parametros.pop("exportar", None)
+
     return render(request, "seguimiento/reporte_casos.html", {
         "formulario": formulario,
-        "casos": casos,
-        "total": casos.count(),
+        "casos": pagina.object_list,
+        "total": paginador.count,
+        "pagina": pagina,
+        "filtros_url": parametros.urlencode(),
     })
